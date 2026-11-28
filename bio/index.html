@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@fuckf1ll</title>
+<meta name="description" content="филл — программист. Сайты, боты, приложения.">
+<style>
+@font-face { font-family: U; font-weight: 900; src: url(../fonts/unbounded-cyrillic-900-normal.woff2); unicode-range: U+0400-045F; }
+@font-face { font-family: U; font-weight: 900; src: url(../fonts/unbounded-latin-900-normal.woff2); unicode-range: U+0000-00FF,U+2000-206F; }
+@font-face { font-family: G; font-weight: 500; src: url(../fonts/golos-text-cyrillic-500-normal.woff2); unicode-range: U+0400-045F; }
+@font-face { font-family: G; font-weight: 500; src: url(../fonts/golos-text-latin-500-normal.woff2); unicode-range: U+0000-00FF,U+2000-206F; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #000; color: #f2f2f2; font: 500 15px/1.4 G, system-ui, sans-serif; overflow: hidden; }
+#bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55); }
+#enter { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(0,0,0,.6); backdrop-filter: blur(14px);
+  border: 0; color: inherit; font: 900 clamp(18px,3vw,26px) U, sans-serif; cursor: pointer; transition: opacity .6s; }
+#enter.gone { opacity: 0; pointer-events: none; }
+main { position: relative; z-index: 1; height: 100%; display: grid; place-items: center; padding: 20px; }
+.card { width: min(440px, 100%); text-align: center; }
+h1 { font: 900 clamp(32px, 7vw, 46px)/1 U, sans-serif; letter-spacing: -.02em; min-height: 1em; text-shadow: 0 0 24px rgba(255,255,255,.35); }
+h1::after { content: "_"; animation: blink 1s steps(1) infinite; opacity: .7; }
+@keyframes blink { 50% { opacity: 0; } }
+.who { margin: 22px auto 0; display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; border-radius: 999px;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(10px); text-align: left; }
+.who img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+.who b { display: block; font-size: 16px; }
+.who small { color: #a9a9a9; }
+.links { margin-top: 26px; display: flex; justify-content: center; gap: 22px; }
+.links a { display: block; width: 34px; height: 34px; opacity: .85; transition: transform .2s, opacity .2s; }
+.links a:hover, .links a:focus-visible { opacity: 1; transform: translateY(-3px); }
+.links a:focus-visible { outline: 2px solid #fff; outline-offset: 6px; border-radius: 6px; }
+.links img { width: 100%; height: 100%; filter: drop-shadow(0 0 10px rgba(255,255,255,.4)); }
+.work { display: inline-block; margin-top: 30px; padding: 12px 22px; border-radius: 999px; background: #f2f2f2; color: #000; text-decoration: none; font-weight: 500; }
+.work:hover { background: #fff; }
+#vol { position: fixed; top: 18px; left: 18px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2);
+  background: rgba(0,0,0,.35); color: #fff; font-size: 18px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { h1::after { animation: none; } #bg { display: none; } body { background: #111; } }
+</style></head>
+<body>
+<video id="bg" src="bg.mp4" autoplay muted loop playsinline></video>
+<audio id="music" src="music.mp3" loop></audio>
+<button id="enter">нажми, чтобы войти</button>
+<button id="vol" aria-label="Звук" hidden>🔊</button>
+<main><div class="card">
+  <h1 id="nick" aria-label="fuckf1ll"></h1>
+  <div class="who">
+    <img src="https://cdn.discordapp.com/avatars/398556225064927232/1bff9c16d47f3b6a743db846b773b001.webp?size=256" alt="">
+    <div><b>филл</b><small>программист · сайты, боты, приложения</small></div>
+  </div>
+  <nav class="links">
+    <a href="https://t.me/f1llmajestic" aria-label="Telegram"><img src="https://cdn.simpleicons.org/telegram/ffffff" alt=""></a>
+    <a href="https://twitch.tv/f1llmajestic" aria-label="Twitch"><img src="https://cdn.simpleicons.org/twitch/ffffff" alt=""></a>
+    <a href="https://tiktok.com/@f1llmajestic" aria-label="TikTok"><img src="https://cdn.simpleicons.org/tiktok/ffffff" alt=""></a>
+    <a href="https://youtube.com/@f1llmajestic" aria-label="YouTube"><img src="https://cdn.simpleicons.org/youtube/ffffff" alt=""></a>
+  </nav>
+  <a class="work" href="https://f1llkisazaykin.ru/">Заказать сайт или бота</a>
+</div></main>
+<script>
+const nick = 'fuckf1ll', h1 = document.getElementById('nick'), music = document.getElementById('music'), vol = document.getElementById('vol');
+// typewriter: types the nick, holds, erases, repeats; mirrors it into the tab title
+let i = 0, dir = 1;
+setInterval(() => {
+  i += dir;
+  if (i > nick.length + 8) dir = -1; else if (i <= 0) dir = 1;
+  const s = nick.slice(0, Math.min(i, nick.length));
+  h1.textContent = s; document.title = '@' + (s || '…');
+}, 160);
+document.getElementById('enter').onclick = e => {
+  e.currentTarget.classList.add('gone'); vol.hidden = false;
+  music.volume = .5; music.play().catch(() => {});
+};
+vol.onclick = () => { music.muted = !music.muted; vol.textContent = music.muted ? '🔇' : '🔊'; };
+</script>
+</body></html>
