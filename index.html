@@ -40,7 +40,9 @@ main, footer { position: relative; z-index: 1; }
 #loader i { position: absolute; left: 0; bottom: 0; height: 4px; width: 0%; background: var(--blue); transition: width .3s; }
 body.ready #loader { opacity: 0; visibility: hidden; }
 
-header { position: fixed; inset: 0 0 auto; z-index: 5; mix-blend-mode: difference; color: #fff; }
+header { position: fixed; inset: 0 0 auto; z-index: 5; color: var(--fg); transition: color .8s; }
+header::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--bg), transparent); opacity: .9; pointer-events: none; transition: background .8s; }
+header .wrap { position: relative; }
 header .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
 .logo { font: 900 22px U, sans-serif; text-decoration: none; letter-spacing: -.02em; }
 nav { display: flex; gap: 28px; font-size: 15px; }
@@ -82,7 +84,7 @@ h2 { font: 900 clamp(40px, 6.4vw, 104px)/.95 U, sans-serif; letter-spacing: -.04
 .stop { min-height: 130svh; display: flex; align-items: center; padding: 0; }
 .stop .wrap { display: flex; }
 .stop.right .wrap { justify-content: flex-end; }
-.cap { width: min(400px, 100%); padding: 30px; border-radius: 22px; background: rgba(0,0,0,.55); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.08); }
+.cap { width: min(400px, 100%); padding: 30px; border-radius: 22px; background: rgba(10,10,16,.86); border: 1px solid rgba(255,255,255,.08); }
 .cap .num { font: 600 14px U, sans-serif; color: var(--blue); }
 .cap h3 { font: 900 clamp(36px, 4vw, 60px)/1 U, sans-serif; letter-spacing: -.04em; margin: 12px 0 8px; }
 .cap .tag { color: var(--muted); font-size: 15px; }
@@ -90,7 +92,7 @@ h2 { font: 900 clamp(40px, 6.4vw, 104px)/.95 U, sans-serif; letter-spacing: -.04
 .cap li { padding-left: 22px; position: relative; color: #c9c9c4; font-size: 16px; }
 .cap li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--blue); }
 .cap img { display: none; border-radius: 12px; margin-bottom: 20px; }
-body.nogl .cap img { display: block; }
+body.nogl .cap img, body.flat .cap img { display: block; }
 
 /* services */
 .svc { margin-top: 70px; width: min(780px, 100%); }
@@ -128,8 +130,10 @@ footer .wrap { display: flex; justify-content: space-between; padding: 26px 0 30
   .row { grid-template-columns: 1fr; }
   .row .price { grid-column: 1; grid-row: auto; margin-top: 6px; }
   .hero-meta span:nth-child(2) { display: none; }
-  .stop { min-height: 120svh; align-items: flex-end; padding-bottom: 60px; }
+  .stop { min-height: 0; padding: 40px 0; }
   .stop.right .wrap { justify-content: flex-start; }
+  .cap { padding: 18px; }
+  .intro { min-height: 0; padding-bottom: 20px; }
   .steps { grid-template-columns: 1fr; gap: 30px; }
   .why { grid-template-columns: 1fr; }
   section { padding: 100px 0; }
@@ -271,9 +275,11 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small = innerWidth < 900;
 const canvas = document.getElementById('scene');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+if (small) body.classList.add('flat');
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, alpha: true, powerPreference: 'high-performance' }); }
 catch { body.classList.add('nogl', 'ready'); throw new Error('no webgl'); }
-renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+let dpr = Math.min(devicePixelRatio, small ? 1.25 : 1.5);
+renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
@@ -296,7 +302,7 @@ function radial() {
 
 // ---------- the logo "ф" built from voxels ----------
 await document.fonts.load('900 100px U', 'ф');
-const GRID = small ? 24 : 30;
+const GRID = small ? 22 : 26;
 const cv = document.createElement('canvas'); cv.width = cv.height = GRID;
 const cx = cv.getContext('2d'); cx.fillStyle = '#000'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
 cx.textBaseline = 'alphabetic'; cx.font = '900 100px U';
@@ -306,17 +312,17 @@ cx.font = `900 ${fs}px U`; const fm2 = cx.measureText('ф');
 cx.fillText('ф', GRID / 2 + (fm2.actualBoundingBoxLeft - fm2.actualBoundingBoxRight) / 2, (GRID + fm2.actualBoundingBoxAscent - fm2.actualBoundingBoxDescent) / 2);
 const px = cx.getImageData(0, 0, GRID, GRID).data;
 const cells = [];
-const DEPTH = small ? 2 : 3, STEP = 6.4 / GRID;
+const DEPTH = 2, STEP = 6.4 / GRID;
 for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (px[(y * GRID + x) * 4 + 3] > 110)
   for (let z = 0; z < DEPTH; z++) cells.push(new THREE.Vector3((x - GRID / 2) * STEP, (GRID / 2 - y) * STEP, (z - (DEPTH - 1) / 2) * STEP));
 const VN = cells.length;
-const vox = new THREE.InstancedMesh(new RoundedBoxGeometry(STEP * .9, STEP * .9, STEP * .9, 2, STEP * .18),
-  new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .28, metalness: .2, clearcoat: 1, clearcoatRoughness: .1 }), VN);
+const vox = new THREE.InstancedMesh(new RoundedBoxGeometry(STEP * .9, STEP * .9, STEP * .9, 1, STEP * .16),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .25 }), VN);
 vox.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 vox.frustumCulled = false;
 const V = cells.map(home => ({
   home, off: new THREE.Vector3(),
-  far: (() => { const a = rnd(0, 6.283), r = rnd(4.6, 12); return new THREE.Vector3(Math.cos(a) * r * 1.2, Math.sin(a) * r * .75, rnd(-74, 4)); })(),
+  far: (() => { const a = rnd(0, 6.283), r = rnd(4.6, 12); return new THREE.Vector3(Math.cos(a) * r * 1.2, Math.sin(a) * r * .75, rnd(-48, 4)); })(),
   rot: new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6)), spin: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)),
   delay: Math.random() * .35, s: rnd(.7, 1.25),
 }));
@@ -327,11 +333,11 @@ loaderBar.style.width = '55%';
 // ---------- three project windows along the tunnel ----------
 const PROJ = [{ img: 'img/fadehub.jpg', x: 1.9, z: -16 }, { img: 'img/fade.jpg?v=2', x: -1.9, z: -30 }, { img: 'img/voideden.jpg', x: 1.9, z: -44 }];
 const texLoader = new THREE.TextureLoader();
-const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x111114, roughness: .35, metalness: .4, clearcoat: 1 });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: .35, metalness: .5 });
 const dotGeo = new THREE.CircleGeometry(.07, 20);
 const glowTex = radial(), glowMats = [];
-const windows = await Promise.all(PROJ.map(async (p, i) => {
-  const tex = await texLoader.loadAsync(p.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+const windows = small ? [] : await Promise.all(PROJ.map(async (p, i) => {
+  const tex = await texLoader.loadAsync(p.img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const W = small ? 3.4 : 5.4, H = W * tex.image.height / tex.image.width;
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new RoundedBoxGeometry(W + .22, H + .56, .14, 4, .08), frameMat));
@@ -353,19 +359,19 @@ const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), 
 const stripes = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 4; const g = c.getContext('2d');
   g.fillStyle = '#121a80'; g.fillRect(0, 0, 512, 4); for (let i = 0; i < 6; i++) { const gr = g.createLinearGradient(i * 85, 0, i * 85 + 60, 0); gr.addColorStop(0, 'rgba(120,135,255,0)'); gr.addColorStop(1, '#eef0ff'); g.fillStyle = gr; g.fillRect(i * 85, 0, 60, 4); }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = 14; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 700, small ? .05 : .07, 10), new THREE.MeshBasicMaterial({ map: stripes, toneMapped: false }));
+const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, small ? 360 : 600, small ? .05 : .07, 8), new THREE.MeshBasicMaterial({ map: stripes, toneMapped: false }));
 scene.add(cable);
-const sheath = new THREE.Mesh(new THREE.TubeGeometry(curve, 300, .22, 10), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: .1, depthWrite: false, blending: THREE.AdditiveBlending }));
+const sheath = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, .22, 8), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: .1, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(sheath); glowMats.push([sheath.material, .1]);
 
 // ---------- the end: the cable ties into a glowing knot ----------
-const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.5, .4, 280, 36, 2, 3), new THREE.MeshPhysicalMaterial({ color: 0x2f3dff, roughness: .15, metalness: .35, clearcoat: 1, emissive: 0x1a24cc, emissiveIntensity: .5 }));
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.5, .4, small ? 160 : 220, small ? 20 : 28, 2, 3), new THREE.MeshStandardMaterial({ color: 0x2f3dff, roughness: .18, metalness: .4, emissive: 0x1a24cc, emissiveIntensity: .5 }));
 knot.position.set(small ? 0 : 3.4, small ? 1.8 : 0, -82); scene.add(knot);
 const knotGlow = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: glowTex, color: BLUE, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }));
 knotGlow.position.copy(knot.position); knotGlow.position.z -= 2.5; scene.add(knotGlow); glowMats.push([knotGlow.material, .8]);
 
 // ---------- dust for depth ----------
-const DN = small ? 500 : 1400, dpos = new Float32Array(DN * 3);
+const DN = small ? 400 : 1000, dpos = new Float32Array(DN * 3);
 for (let i = 0; i < DN; i++) { dpos[i * 3] = rnd(-16, 16); dpos[i * 3 + 1] = rnd(-10, 10); dpos[i * 3 + 2] = rnd(-95, 10); }
 const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
 scene.add(new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0x9aa3ff, size: .035, transparent: true, opacity: .7, depthWrite: false })));
@@ -377,12 +383,15 @@ const CAM = {
   w0: [PROJ[0].x * .4, 0, PROJ[0].z + VIEW], w1: [PROJ[1].x * .4, 0, PROJ[1].z + VIEW], w2: [PROJ[2].x * .4, 0, PROJ[2].z + VIEW],
   svc: [-1.5, .4, -58], proc: [-3.2, -2.6, -64], end: [0, 0, -73],
 };
-if (small) for (const k in CAM) { CAM[k][0] = 0; if (k[0] === 'w') CAM[k][2] = PROJ[+k[1]].z + 9.5; }
+if (small) for (const k in CAM) { CAM[k][0] = 0; if (k[0] === 'w') CAM[k][2] = PROJ[+k[1]].z; }
 if (small) CAM.end = [0, -4.5, -70]; // knot sits above the headline on phones
 const stops = [...document.querySelectorAll('[data-cam]')];
+let centers = [];
+function measure() { centers = stops.map(el => { const r = el.getBoundingClientRect(); return { k: el.dataset.cam, y: r.top + scrollY + r.height / 2 }; }); }
+measure(); addEventListener('load', measure); new ResizeObserver(measure).observe(document.body);
 function camTarget() {
   const mid = innerHeight / 2;
-  const c = stops.map(el => { const r = el.getBoundingClientRect(); return { k: el.dataset.cam, y: r.top + r.height / 2 }; });
+  const c = centers.map(o => ({ k: o.k, y: o.y - scrollY }));
   if (mid <= c[0].y) return CAM[c[0].k];
   for (let i = 0; i < c.length - 1; i++) if (mid >= c[i].y && mid < c[i + 1].y) {
     const t = ss((mid - c[i].y) / (c[i + 1].y - c[i].y)), a = CAM[c[i].k], b = CAM[c[i + 1].k];
@@ -391,17 +400,22 @@ function camTarget() {
   return CAM[c[c.length - 1].k];
 }
 
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+let lastW = 0, lastH = 0;
+function resize() {
+  if (small && innerWidth === lastW && Math.abs(innerHeight - lastH) < 160) return;
+  lastW = innerWidth; lastH = innerHeight;
+  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
 addEventListener('resize', resize); resize();
 
 const mouse = new THREE.Vector2(0, 0), ms = new THREE.Vector2();
 let hasMouse = false;
-addEventListener('pointermove', e => { hasMouse = true; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; hasMouse = true; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
 const camPos = new THREE.Vector3(...CAM.hero), look = new THREE.Vector3(), lookS = new THREE.Vector3(0, 0, 0);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), T = new THREE.Vector3(), E = new THREE.Euler();
 const clock = new THREE.Clock();
-let burstS = 0, intro = still ? 1 : 0, darkS = 0;
+let burstS = 0, intro = still ? 1 : 0, darkS = 0, slow = 0, lastDrop = 0;
 
 function frame() {
   const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime;
@@ -418,7 +432,9 @@ function frame() {
   logo.updateMatrixWorld();
   ray.setFromCamera(ms, camera);
   const local = hasMouse && burstS < .5 && ray.ray.intersectPlane(plane, hit) ? logo.worldToLocal(hit.clone()) : null;
-  for (let i = 0; i < VN; i++) {
+  const voxIdle = intro >= 1 && burstS > .995 && camPos.z < -50; // scattered blocks are behind the camera by then
+  vox.visible = !voxIdle;
+  if (!voxIdle) for (let i = 0; i < VN; i++) {
     const v = V[i];
     const a = ss((intro - v.delay) / .65);
     const b = ss((burstS - v.delay * .6) / .7);
@@ -431,7 +447,7 @@ function frame() {
     Q.setFromEuler(E); S.setScalar(1 + (v.s * 1.15 - 1) * b);
     vox.setMatrixAt(i, M.compose(P, Q, S));
   }
-  vox.instanceMatrix.needsUpdate = true;
+  if (!voxIdle) vox.instanceMatrix.needsUpdate = true;
 
   for (const w of windows) {
     const near = ss(1 - Math.abs(camPos.z - (w.userData.z + VIEW)) / 14);
@@ -442,6 +458,7 @@ function frame() {
 
   stripes.offset.x -= dt * (still ? 0 : .35);
   knot.rotation.set(time * .25, time * .35, 0);
+  if (small) { const k = Math.max(.001, ss((-camPos.z - 65) / 4)); knot.scale.setScalar(k); knotGlow.scale.setScalar(k); } // phones: knot only on the final screen
   rim.position.set(camPos.x + 3, 2, camPos.z - 6);
   const isDark = body.classList.contains('dark');
   scene.fog.color.lerp(isDark ? BLACK : PAPER, .06);
@@ -452,6 +469,9 @@ function frame() {
   look.set(camPos.x * .6, camPos.y * .5, camPos.z - 10);
   lookS.lerp(look, .08); camera.lookAt(lookS);
   renderer.render(scene, camera);
+  // adaptive resolution: drop pixel ratio if the device can't hold ~45 fps
+  slow = slow * .95 + (dt > .022 ? 1 : 0) * .05;
+  if (slow > .6 && dpr > .76 && time - lastDrop > 2) { dpr = Math.max(.75, dpr - .25); renderer.setPixelRatio(dpr); slow = 0; lastDrop = time; }
   requestAnimationFrame(frame);
 }
 loaderBar.style.width = '100%';
