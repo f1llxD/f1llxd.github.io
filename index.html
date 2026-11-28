@@ -68,8 +68,8 @@ header .btn { padding: 10px 18px; font-size: 14px; }
 .status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: #1fbf5b; box-shadow: 0 0 0 4px rgba(31,191,91,.2); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-.giant { font: 900 clamp(64px, 21vw, 380px)/.78 U, sans-serif; letter-spacing: -.06em; margin: 0 0 0 -.04em; white-space: nowrap; user-select: none; }
-.hero-meta { position: relative; background: var(--bg); transition: background .8s; display: flex; justify-content: space-between; gap: 20px; padding: 18px 0 22px; border-top: 1.5px solid var(--fg); font-size: 14px; }
+.giant { font: 900 clamp(64px, 21vw, 380px)/.78 U, sans-serif; letter-spacing: -.06em; margin: 0 0 0 -.04em; white-space: nowrap; user-select: none; clip-path: inset(-50% -10% 0 -10%); } /* cut the tail of "ф" at the rule */
+.hero-meta { display: flex; justify-content: space-between; gap: 20px; padding: 18px 0 22px; border-top: 1.5px solid var(--fg); font-size: 14px; }
 .scrollhint { display: inline-flex; gap: 8px; align-items: center; }
 .scrollhint::after { content: ""; width: 1.5px; height: 18px; background: currentColor; animation: drip 1.6s infinite; transform-origin: top; }
 @keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(0); transform-origin: bottom; } }
@@ -355,7 +355,7 @@ loaderBar.style.width = '80%';
 
 attr('position', P[0]); P.forEach((p, i) => attr('p' + i, p)); COL.forEach((c, i) => attr('c' + (i + 2), c)); attr('aS', seed, 1);
 const U = {
-  uStage: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uScale: { value: 1 }, uMouse: { value: new THREE.Vector3(99, 99, 0) },
+  uStage: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uScale: { value: 1 }, uMouse: { value: new THREE.Vector3(99, 99, 0) }, uCut: { value: 0 },
   uSize: { value: .032 }, uImg: { value: L.W / C * 1.15 },
   uC0: { value: new THREE.Vector3(...L.sph) }, uC1: { value: new THREE.Vector3(...L.gal) }, uC6: { value: new THREE.Vector3(...L.glyph) },
 };
@@ -398,8 +398,10 @@ const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({
       gl_PointSize = mix(size(a), size(b), t) * uScale / -mv.z;
     }`,
   fragmentShader: `
-    varying vec3 vC; varying float vA;
-    void main() { float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(vC, vA * smoothstep(.5, .3, d)); }`,
+    uniform float uCut; varying vec3 vC; varying float vA;
+    void main() { float d = length(gl_PointCoord - .5); if (d > .5) discard;
+      float a = vA * smoothstep(.5, .3, d) * smoothstep(uCut, uCut + 60.0, gl_FragCoord.y); // fade out above the hero captions
+      gl_FragColor = vec4(vC, a); }`,
 }));
 cloud.frustumCulled = false; scene.add(cloud);
 
@@ -452,7 +454,7 @@ const mouse = new THREE.Vector2(), ms = new THREE.Vector2();
 let hasMouse = false;
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; hasMouse = true; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
-const clock = new THREE.Clock();
+const clock = new THREE.Clock(), meta = document.querySelector('.hero-meta');
 let stageS = 0, darkS = 0, slow = 0, lastDrop = 0;
 
 function frame() {
@@ -466,6 +468,7 @@ function frame() {
   camera.position.set(ms.x * .45, ms.y * .3, 10); camera.lookAt(0, 0, 0);
   ray.setFromCamera(ms, camera);
   if (hasMouse && ray.ray.intersectPlane(plane, hit)) U.uMouse.value.copy(hit);
+  U.uCut.value = (innerHeight - meta.getBoundingClientRect().top) * dpr * (1 - darkS); // px from the bottom, hero only
   U.uStage.value = stageS; U.uT.value = still ? 0 : time; U.uDark.value = darkS;
   planes.forEach((m, i) => { // sharp screenshot only when the cloud sits on that image
     const o = small ? 0 : 1 - ss((Math.abs(stageS - (i + 2)) - .03) / .12);
