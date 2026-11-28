@@ -93,6 +93,7 @@ h2 { font: 900 clamp(40px, 6.4vw, 104px)/.95 U, sans-serif; letter-spacing: -.04
 .cap li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--blue); }
 .cap img { display: none; border-radius: 12px; margin-bottom: 20px; }
 body.nogl .cap img, body.flat .cap img { display: block; }
+body.nogl #scene { display: none; }
 
 /* services */
 .svc { margin-top: 70px; width: min(780px, 100%); }
@@ -283,6 +284,10 @@ let renderer;
 if (small) body.classList.add('flat');
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch { body.classList.add('nogl', 'ready'); throw new Error('no webgl'); }
+{ // software rendering (hardware acceleration off) can't run this scene: show the static page instead
+  const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  if (dbg && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))) { body.classList.add('nogl', 'ready'); throw new Error('software webgl'); }
+}
 let dpr = Math.min(devicePixelRatio, 1.5);
 renderer.setPixelRatio(dpr);
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -457,14 +462,15 @@ let hasMouse = false;
 addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; hasMouse = true; mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3();
 const clock = new THREE.Clock(), meta = document.querySelector('.hero-meta');
-let stageS = 0, darkS = 0, slow = 0, lastDrop = 0;
+let stageS = 0, darkS = 0, slow = 0, lastDrop = 0, frames = 0, heavy = 0;
 
 function frame() {
-  const dt = Math.min(clock.getDelta(), .05), time = clock.elapsedTime;
-  stageS += (stageTarget() - stageS) * (still ? 1 : .07);
-  ms.lerp(mouse, .08);
+  const raw = clock.getDelta(), dt = Math.min(raw, .05), time = clock.elapsedTime;
+  const k = n => 1 - Math.pow(1 - n, Math.min(raw, 1) * 60); // easing by real time, so slow frames don't lag behind
+  stageS += (stageTarget() - stageS) * (still ? 1 : k(.07));
+  ms.lerp(mouse, k(.08));
   const isDark = body.classList.contains('dark');
-  darkS += ((isDark ? 1 : 0) - darkS) * .06;
+  darkS += ((isDark ? 1 : 0) - darkS) * k(.06);
   scene.background.copy(PAPER).lerp(BLACK, darkS);
 
   camera.position.set(ms.x * .45, ms.y * .3, 10); camera.lookAt(0, 0, 0);
@@ -480,6 +486,12 @@ function frame() {
   bloom.enabled = bloomOK && darkS > .02; bloom.strength = .8 * darkS;
   fx.uniforms.uT.value = time; fx.uniforms.uDark.value = darkS;
   composer.render(dt);
+  // very slow frames (weak GPU): go straight to lowest quality, then give up on 3D
+  if (++frames > 5 && raw > .15 && raw < 2) { if (++heavy >= 3) {
+    heavy = 0;
+    if (dpr > .76 || bloomOK) { dpr = .75; bloomOK = false; renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr); lastW = 0; resize(); }
+    else { body.classList.add('nogl'); return; }
+  } } else heavy = 0;
   // adaptive resolution: drop pixel ratio if the device can't hold ~45 fps
   slow = slow * .95 + (dt > .022 ? 1 : 0) * .05;
   if (slow > .6 && time - lastDrop > 2) {
