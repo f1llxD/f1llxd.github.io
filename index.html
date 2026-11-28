@@ -105,6 +105,8 @@ body.nogl .cap img, body.flat .cap img { display: block; }
 .row:hover .price { color: var(--blue); }
 .row.combo { border-top: 1.5px solid var(--blue); }
 .row.combo h3 { color: var(--blue); }
+#services .wrap, #process .wrap { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 24px #000; } /* dark halo keeps text readable over the dot wave */
+#services .row p, #process p { color: #a9a9a4; }
 
 .steps { margin-top: 70px; display: grid; grid-template-columns: repeat(5, 1fr); counter-reset: s; }
 .step { padding: 28px 24px 0 0; border-top: 1.5px solid var(--fg); counter-increment: s; }
@@ -378,7 +380,7 @@ const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({
       vec3 ink = aS < .14 ? vec3(.04, .07, 1.0) : vec3(.035);
       vec3 lit = aS < .2 ? vec3(.12, .17, 1.0) * 1.8 : vec3(.72, .74, .86);
       if (aS > .975) lit *= 3.0; // a few sparks for the bloom pass
-      if (i == 5) lit *= .35; // the wave sits under the price list, keep it quiet
+      if (i == 5) lit *= .2; // the wave sits under the price list, keep it quiet
       return mix(ink, lit, uDark);
     }
     float size(int i) { return (i >= 2 && i <= 4) ? uImg : uSize * (.45 + aS * 1.1) * (i == 0 ? .6 : 1.0); }
