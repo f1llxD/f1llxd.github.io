@@ -269,6 +269,11 @@ setTimeout(() => document.body.classList.add('ready'), 6000);
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 const body = document.body, loaderBar = document.querySelector('#loader i');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -276,18 +281,26 @@ const small = innerWidth < 900;
 const canvas = document.getElementById('scene');
 let renderer;
 if (small) body.classList.add('flat');
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, alpha: true, powerPreference: 'high-performance' }); }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch { body.classList.add('nogl', 'ready'); throw new Error('no webgl'); }
 let dpr = Math.min(devicePixelRatio, small ? 1.25 : 1.5);
 renderer.setPixelRatio(dpr);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps the paper colour close to the CSS one
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
 scene.fog = new THREE.Fog(0xECEBE6, 10, 34);
+scene.background = scene.fog.color; // opaque canvas: background follows the page theme
 const camera = new THREE.PerspectiveCamera(small ? 50 : 34, 1, .1, 120);
-const keyL = new THREE.DirectionalLight(0xffffff, 1.4); keyL.position.set(5, 8, 10); scene.add(keyL);
+const keyL = new THREE.DirectionalLight(0xffffff, 1.6); keyL.position.set(-6, 4, 9); scene.add(keyL);
+keyL.castShadow = true; keyL.shadow.mapSize.setScalar(small ? 512 : 1024);
+Object.assign(keyL.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); keyL.shadow.camera.updateProjectionMatrix(); keyL.shadow.radius = 6;
+keyL.shadow.bias = -.0005; keyL.shadow.normalBias = .02;
+// soft shadow of the logo on the "paper" behind it (hero only)
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 24), new THREE.ShadowMaterial({ opacity: .3, transparent: true }));
+wall.position.z = -3.6; wall.receiveShadow = true; scene.add(wall);
 const rim = new THREE.PointLight(0x2f3dff, 40, 30, 1.6); scene.add(rim);
 
 const BLUE = new THREE.Color(0x2f3dff), PAPER = new THREE.Color(0xECEBE6), BLACK = new THREE.Color(0x000000);
@@ -317,7 +330,9 @@ for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (px[(y * GRID +
   for (let z = 0; z < DEPTH; z++) cells.push(new THREE.Vector3((x - GRID / 2) * STEP, (GRID / 2 - y) * STEP, (z - (DEPTH - 1) / 2) * STEP));
 const VN = cells.length;
 const vox = new THREE.InstancedMesh(new RoundedBoxGeometry(STEP * .9, STEP * .9, STEP * .9, 1, STEP * .16),
-  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .25 }), VN);
+  small ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .3, metalness: .25 })
+        : new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .22, metalness: .2, clearcoat: .9, clearcoatRoughness: .12 }), VN);
+vox.castShadow = true;
 vox.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 vox.frustumCulled = false;
 const V = cells.map(home => ({
@@ -333,7 +348,7 @@ loaderBar.style.width = '55%';
 // ---------- three project windows along the tunnel ----------
 const PROJ = [{ img: 'img/fadehub.jpg', x: 1.9, z: -16 }, { img: 'img/fade.jpg?v=2', x: -1.9, z: -30 }, { img: 'img/voideden.jpg', x: 1.9, z: -44 }];
 const texLoader = new THREE.TextureLoader();
-const frameMat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: .35, metalness: .5 });
+const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x111114, roughness: .3, metalness: .6, clearcoat: 1, clearcoatRoughness: .2 });
 const dotGeo = new THREE.CircleGeometry(.07, 20);
 const glowTex = radial(), glowMats = [];
 const windows = small ? [] : await Promise.all(PROJ.map(async (p, i) => {
@@ -341,7 +356,7 @@ const windows = small ? [] : await Promise.all(PROJ.map(async (p, i) => {
   const W = small ? 3.4 : 5.4, H = W * tex.image.height / tex.image.width;
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new RoundedBoxGeometry(W + .22, H + .56, .14, 4, .08), frameMat));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: tex, color: 0xe6e6e6 }));
   screen.position.set(0, -.14, .075); g.add(screen);
   ['#ff5f57', '#febc2e', '#28c840'].forEach((c, k) => { const d = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: c })); d.position.set(-W / 2 + .2 + k * .22, H / 2 + .07, .075); g.add(d); });
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.7, H * 1.9), new THREE.MeshBasicMaterial({ map: glowTex, color: BLUE, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -356,25 +371,71 @@ loaderBar.style.width = '85%';
 // ---------- the cable that links everything, data pulses run along it ----------
 const pts = [[-5, -4, 6], [-3, -1.6, -2], [4.8, -2, -12], [5.4, 1.4, -19], [-5, -1.8, -26], [-5.2, 1.6, -33], [4.8, -1.6, -40], [5.2, 1.8, -47], [-1, -2.6, -56], [-3, 2.2, -66], [3.2, 0, -80]];
 const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .4);
-const stripes = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 4; const g = c.getContext('2d');
-  g.fillStyle = '#121a80'; g.fillRect(0, 0, 512, 4); for (let i = 0; i < 6; i++) { const gr = g.createLinearGradient(i * 85, 0, i * 85 + 60, 0); gr.addColorStop(0, 'rgba(120,135,255,0)'); gr.addColorStop(1, '#eef0ff'); g.fillStyle = gr; g.fillRect(i * 85, 0, 60, 4); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = 14; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, small ? 360 : 600, small ? .05 : .07, 8), new THREE.MeshBasicMaterial({ map: stripes, toneMapped: false }));
+const pulseT = { value: 0 };
+const cableMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+cableMat.defines = { USE_UV: '' };
+cableMat.onBeforeCompile = sh => {
+  sh.uniforms.uT = pulseT;
+  sh.fragmentShader = 'uniform float uT;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    float p = fract(vUv.x * 16.0 - uT);
+    float pulse = pow(smoothstep(0.0, 0.92, p), 5.0) * (1.0 - smoothstep(0.92, 1.0, p));
+    diffuseColor.rgb = mix(vec3(0.03, 0.05, 0.42), vec3(0.75, 0.8, 1.0) * 5.0, pulse);`);
+};
+const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, small ? 360 : 600, small ? .05 : .07, 8), cableMat);
 scene.add(cable);
 const sheath = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, .22, 8), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: .1, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(sheath); glowMats.push([sheath.material, .1]);
 
 // ---------- the end: the cable ties into a glowing knot ----------
-const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.5, .4, small ? 160 : 220, small ? 20 : 28, 2, 3), new THREE.MeshStandardMaterial({ color: 0x2f3dff, roughness: .18, metalness: .4, emissive: 0x1a24cc, emissiveIntensity: .5 }));
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.5, .4, small ? 160 : 220, small ? 20 : 28, 2, 3), new THREE.MeshPhysicalMaterial({ color: 0x2233ff, roughness: .2, metalness: .15, clearcoat: 1, clearcoatRoughness: .08, iridescence: .45, iridescenceIOR: 1.4, envMapIntensity: .45, emissive: 0x1a24cc, emissiveIntensity: .25 }));
 knot.position.set(small ? 0 : 3.4, small ? 1.8 : 0, -82); scene.add(knot);
 const knotGlow = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: glowTex, color: BLUE, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending }));
-knotGlow.position.copy(knot.position); knotGlow.position.z -= 2.5; scene.add(knotGlow); glowMats.push([knotGlow.material, .8]);
+knotGlow.position.copy(knot.position); knotGlow.position.z -= 2.5; scene.add(knotGlow); glowMats.push([knotGlow.material, .45]);
 
 // ---------- dust for depth ----------
 const DN = small ? 400 : 1000, dpos = new Float32Array(DN * 3);
 for (let i = 0; i < DN; i++) { dpos[i * 3] = rnd(-16, 16); dpos[i * 3 + 1] = rnd(-10, 10); dpos[i * 3 + 2] = rnd(-95, 10); }
 const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
 scene.add(new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0x9aa3ff, size: .035, transparent: true, opacity: .7, depthWrite: false })));
+
+// ---------- nebula backdrop: procedural noise, added on top of the black ----------
+const nebT = { value: 0 }, nebDark = { value: 0 };
+const nebula = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({
+  uniforms: { uT: nebT, uDark: nebDark }, side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform float uT, uDark; varying vec3 vD;
+    float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    void main(){ vec3 p = vD * 2.2 + vec3(0.0, 0.0, uT * 0.03); float v = 0.0, a = 0.55;
+      for (int i = 0; i < 4; i++) { v += a * n(p); p *= 2.03; a *= 0.5; }
+      v = smoothstep(0.35, 0.95, v);
+      vec3 c = vec3(0.02, 0.03, 0.22) * v + vec3(0.18, 0.05, 0.35) * pow(v, 3.0);
+      gl_FragColor = vec4(c * uDark, 1.0); }`,
+}));
+nebula.renderOrder = -1; nebula.frustumCulled = false; scene.add(nebula);
+
+// ---------- post: bloom on the bright parts, then tone map, then vignette + grain ----------
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: small ? 0 : 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .9, .45, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const fx = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uDark: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uT, uDark; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv);
+      float v = smoothstep(0.85, 0.2, length(vUv - 0.5));
+      c.rgb *= mix(1.0, mix(0.45, 1.0, v), uDark);
+      c.rgb += (h(vUv * 917.0 + fract(uT)) - 0.5) * 0.035;
+      gl_FragColor = c; }`,
+});
+composer.addPass(fx);
+let bloomOK = true;
 
 // ---------- camera stops keyed to sections ----------
 const VIEW = 8.4;
@@ -404,7 +465,7 @@ let lastW = 0, lastH = 0;
 function resize() {
   if (small && innerWidth === lastW && Math.abs(innerHeight - lastH) < 160) return;
   lastW = innerWidth; lastH = innerHeight;
-  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
@@ -456,7 +517,7 @@ function frame() {
     w.position.y = -1.4 * (1 - near) + (still ? 0 : Math.sin(time * .7 + w.userData.i) * .08) + (small ? .9 : 0);
   }
 
-  stripes.offset.x -= dt * (still ? 0 : .35);
+  pulseT.value += dt * (still ? 0 : .35);
   knot.rotation.set(time * .25, time * .35, 0);
   if (small) { const k = Math.max(.001, ss((-camPos.z - 65) / 4)); knot.scale.setScalar(k); knotGlow.scale.setScalar(k); } // phones: knot only on the final screen
   rim.position.set(camPos.x + 3, 2, camPos.z - 6);
@@ -464,14 +525,26 @@ function frame() {
   scene.fog.color.lerp(isDark ? BLACK : PAPER, .06);
   darkS += ((isDark ? 1 : 0) - darkS) * .06;
   for (const [m, o] of glowMats) m.opacity = o * darkS; // additive glow only reads on black
+  nebDark.value = darkS; nebT.value = time; nebula.position.copy(camera.position);
+  nebula.visible = darkS > .01;
+  bloom.enabled = bloomOK && darkS > .02; bloom.strength = .9 * darkS;
+  fx.uniforms.uT.value = time; fx.uniforms.uDark.value = darkS;
+  // shadows only matter while the logo sits on the light paper
+  const shadowOn = burstS < .9 && darkS < .9;
+  renderer.shadowMap.autoUpdate = shadowOn; wall.visible = shadowOn;
+  wall.material.opacity = .3 * (1 - darkS) * (1 - burstS);
 
   camera.position.set(camPos.x + ms.x * .5, camPos.y + ms.y * .35, camPos.z);
   look.set(camPos.x * .6, camPos.y * .5, camPos.z - 10);
   lookS.lerp(look, .08); camera.lookAt(lookS);
-  renderer.render(scene, camera);
+  composer.render(dt);
   // adaptive resolution: drop pixel ratio if the device can't hold ~45 fps
   slow = slow * .95 + (dt > .022 ? 1 : 0) * .05;
-  if (slow > .6 && dpr > .76 && time - lastDrop > 2) { dpr = Math.max(.75, dpr - .25); renderer.setPixelRatio(dpr); slow = 0; lastDrop = time; }
+  if (slow > .6 && time - lastDrop > 2) {
+    if (dpr > .76) { dpr = Math.max(.75, dpr - .25); renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr); }
+    else bloomOK = false; // last resort on weak GPUs
+    slow = 0; lastDrop = time;
+  }
   requestAnimationFrame(frame);
 }
 loaderBar.style.width = '100%';
