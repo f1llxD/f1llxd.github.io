@@ -129,7 +129,10 @@ footer .wrap { display: flex; justify-content: space-between; padding: 26px 0 30
 @media (max-width: 900px) {
   nav, #rail { display: none; }
   .hero-top { grid-template-columns: 1fr; }
-  .hero-side { justify-self: start; margin-top: 30svh; } /* room for the voxel logo */
+  .hero-side { justify-self: start; margin-top: 22svh; } /* room for the sphere */
+  .giant { margin-top: 28px; } /* glyph tops rise above the .78 line box and hit the buttons */
+  header::before { background: var(--bg); opacity: .94; } /* solid bar: text scrolling under the logo stays unreadable otherwise */
+  #work .wrap { text-shadow: 0 0 6px #000, 0 0 14px #000, 0 0 24px #000; }
   .row { grid-template-columns: 1fr; }
   .row .price { grid-column: 1; grid-row: auto; margin-top: 6px; }
   .hero-meta span:nth-child(2) { display: none; }
@@ -306,7 +309,7 @@ loaderBar.style.width = '25%';
 // 0 sphere (hero), 1 galaxy (intro), 2-4 project screenshots, 5 wave field (services), 6 the letter "ф" (end)
 const C = small ? 120 : 176, R = small ? 75 : 110, N = C * R;
 const L = small
-  ? { sph: [0, .9, 0, 1.3], gal: [0, 1.4, 0, 2.6], img: [[0, 1.9], [0, 1.9], [0, 1.9]], W: 3.8, glyph: [0, 3.2, 0, 2.4] }
+  ? { sph: [0, 1.1, 0, 1.0], gal: [0, 2.2, 0, 2.0], img: [[0, 1.9], [0, 1.9], [0, 1.9]], W: 3.8, glyph: [0, 2.9, 0, 2.0] }
   : { sph: [.2, -1.5, 0, 2.5], gal: [2.6, .6, 0, 4], img: [[2.3, 0], [-2.3, 0], [2.3, 0]], W: 5.6, glyph: [3.1, 0, 0, 4.6] };
 const geo = new THREE.BufferGeometry();
 const attr = (name, arr, n = 3) => geo.setAttribute(name, new THREE.BufferAttribute(arr, n));
@@ -363,7 +366,7 @@ loaderBar.style.width = '80%';
 attr('position', P[0]); P.forEach((p, i) => attr('p' + i, p)); COL.forEach((c, i) => attr('c' + (i + 2), c)); attr('aS', seed, 1);
 const U = {
   uStage: { value: 0 }, uT: { value: 0 }, uDark: { value: 0 }, uScale: { value: 1 }, uMouse: { value: new THREE.Vector3(99, 99, 0) }, uCut: { value: 0 },
-  uSize: { value: .032 }, uImg: { value: L.W / C * 1.15 },
+  uSize: { value: .032 }, uImg: { value: L.W / C * 1.15 }, uFade: { value: 1 },
   uC0: { value: new THREE.Vector3(...L.sph) }, uC1: { value: new THREE.Vector3(...L.gal) }, uC6: { value: new THREE.Vector3(...L.glyph) },
 };
 const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({
@@ -405,9 +408,9 @@ const cloud = new THREE.Points(geo, new THREE.ShaderMaterial({
       gl_PointSize = mix(size(a), size(b), t) * uScale / -mv.z;
     }`,
   fragmentShader: `
-    uniform float uCut; varying vec3 vC; varying float vA;
+    uniform float uCut, uFade; varying vec3 vC; varying float vA;
     void main() { float d = length(gl_PointCoord - .5); if (d > .5) discard;
-      float a = vA * smoothstep(.5, .3, d) * smoothstep(uCut, uCut + 60.0, gl_FragCoord.y); // fade out above the hero captions
+      float a = uFade * vA * smoothstep(.5, .3, d) * smoothstep(uCut, uCut + 60.0, gl_FragCoord.y); // fade out above the hero captions
       gl_FragColor = vec4(vC, a); }`,
 }));
 cloud.frustumCulled = false; scene.add(cloud);
@@ -477,6 +480,7 @@ function frame() {
   ray.setFromCamera(ms, camera);
   if (hasMouse && ray.ray.intersectPlane(plane, hit)) U.uMouse.value.copy(hit);
   U.uCut.value = (innerHeight - meta.getBoundingClientRect().top) * dpr * (1 - darkS); // px from the bottom, hero only
+  U.uFade.value = small ? ss(Math.max(1.6 - stageS, stageS - 4.4) / .4) : 1; // phones: cards carry the screenshots, hide the dot copies behind them
   U.uStage.value = stageS; U.uT.value = still ? 0 : time; U.uDark.value = darkS;
   planes.forEach((m, i) => { // sharp screenshot only when the cloud sits on that image
     const o = small ? 0 : 1 - ss((Math.abs(stageS - (i + 2)) - .03) / .12);
